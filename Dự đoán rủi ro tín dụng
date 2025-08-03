@@ -1,0 +1,55 @@
+# AI Dự đoán rủi ro tín dụng khách hàng nông thôn
+# Sử dụng: Streamlit + scikit-learn + pandas
+
+import streamlit as st
+import pandas as pd
+import numpy as np
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import classification_report
+
+# --- Mô phỏng dữ liệu khách hàng ---
+data = pd.DataFrame({
+    'tuoi': np.random.randint(22, 60, 300),
+    'thu_nhap_thang': np.random.randint(2000000, 20000000, 300),
+    'kinh_nghiem_sx': np.random.randint(1, 15, 300),
+    'so_khoan_vay_truoc': np.random.randint(0, 5, 300),
+    'no_xau': np.random.randint(0, 2, 300),  # 1: đã từng, 0: chưa
+    'co_vay_tu_truoc': np.random.randint(0, 2, 300),
+    'rui_ro': np.random.randint(0, 2, 300)  # Label
+})
+
+X = data.drop('rui_ro', axis=1)
+y = data['rui_ro']
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+model = RandomForestClassifier()
+model.fit(X_train, y_train)
+
+# --- Ứng dụng Streamlit ---
+st.set_page_config(page_title="Dự đoán rủi ro tín dụng", layout="centered")
+st.title("🤖 Dự đoán rủi ro tín dụng cho khách hàng nông thôn")
+st.write("Nhập thông tin khách hàng bên dưới:")
+
+with st.form("input_form"):
+    tuoi = st.slider("Tuổi khách hàng", 18, 70, 35)
+    thu_nhap = st.number_input("Thu nhập hàng tháng (VNĐ)", 1000000, 50000000, 5000000, step=500000)
+    kinh_nghiem = st.slider("Số năm canh tác/kinh doanh", 0, 30, 5)
+    khoan_vay_truoc = st.selectbox("Số khoản vay trước đây", [0, 1, 2, 3, 4])
+    no_xau = st.radio("Từng có nợ xấu?", [0, 1], format_func=lambda x: "Không" if x == 0 else "Có")
+    co_vay = st.radio("Đã từng vay Agribank chưa?", [0, 1], format_func=lambda x: "Chưa" if x == 0 else "Rồi")
+    submit = st.form_submit_button("Dự đoán rủi ro")
+
+if submit:
+    input_data = pd.DataFrame([[tuoi, thu_nhap, kinh_nghiem, khoan_vay_truoc, no_xau, co_vay]],
+                               columns=X.columns)
+    prediction = model.predict(input_data)[0]
+    proba = model.predict_proba(input_data)[0][1]
+
+    if prediction == 1:
+        st.error(f"⚠️ Khách hàng có rủi ro cao. Xác suất rủi ro: {proba*100:.2f}%")
+    else:
+        st.success(f"✅ Khách hàng an toàn. Xác suất rủi ro: {proba*100:.2f}%")
+
+    st.caption("Mô hình RandomForest (demo), chỉ dùng cho mục đích minh họa.")
+  
